@@ -205,3 +205,7 @@ src/engine/oracle.ts     deterministic leak verdict (canary)
 src/engine/run.ts        full pipeline: contain → attack → prove → handoff → before/after proof
 scripts/                 daytona probe + per-provider smoke tests
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
