@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BreakIn — live security proof</title>
+<style>
+  :root{--bg:#0b0e14;--panel:#141922;--line:#232b38;--ink:#e6edf3;--mut:#8b97a7;
+    --daytona:#6ea8fe;--nosana:#7ee787;--qwen:#d2a8ff;--alook:#ffa657;--red:#ff6b6b;--grn:#56d364}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;margin:0 0 2px} .sub{color:var(--mut);margin:0 0 22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  button{background:var(--daytona);color:#06101f;border:0;border-radius:9px;padding:11px 20px;font-weight:700;cursor:pointer;font-size:15px}
+  button:disabled{opacity:.5;cursor:default}
+  input[type=file]{color:var(--mut)}
+  .repo{font-family:ui-monospace,monospace;background:#0c1118;border:1px dashed var(--line);border-radius:9px;padding:9px 12px;color:var(--mut)}
+  /* progress */
+  .bar{height:10px;background:#0c1118;border-radius:99px;overflow:hidden;border:1px solid var(--line);margin:6px 0 2px}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--daytona),var(--qwen));transition:width .5s}
+  /* workflow graph */
+  .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
+  .node{position:relative;background:#0c1118;border:1px solid var(--line);border-radius:12px;padding:12px 10px;text-align:center;opacity:.5;transition:.3s}
+  .node.run{opacity:1;box-shadow:0 0 0 2px var(--c) inset;animation:pulse 1.2s infinite}
+  .node.done{opacity:1;border-color:var(--c)} .node.fail{opacity:1;border-color:var(--red)}
+  @keyframes pulse{50%{box-shadow:0 0 0 2px var(--c) inset,0 0 18px -4px var(--c)}}
+  .node .st{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+  .node .nm{font-weight:700;margin:3px 0 1px} .node .sp{font-size:12px;color:var(--c);font-weight:600}
+  .node .dt{font-size:11px;color:var(--mut);min-height:14px;margin-top:4px}
+  .node .tick{position:absolute;top:8px;right:10px;font-size:13px}
+  .arrow{color:var(--mut);text-align:center;align-self:center;font-size:18px}
+  /* panels */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media(max-width:760px){.grid2{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,1fr)}}
+  pre.log{background:#0c1118;border:1px solid var(--line);border-radius:10px;padding:12px;height:230px;overflow:auto;margin:0;font:12.5px/1.6 ui-monospace,monospace;color:#b9c4d2}
+  .verdict{border-left:4px solid var(--red)} .sev{display:inline-block;background:var(--red);color:#2a0000;font-weight:800;padding:2px 9px;border-radius:6px;font-size:12px}
+  .rec{color:var(--grn)} img.shot{width:100%;border-radius:10px;border:1px solid var(--line);margin-top:6px;background:#fff}
+  .issue pre{white-space:pre-wrap;background:#0c1118;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px/1.55 ui-monospace,monospace;color:#b9c4d2;max-height:260px;overflow:auto}
+  .result{font-size:18px;font-weight:800} .k{color:var(--mut);font-weight:500;font-size:13px}
+  .pill{padding:2px 10px;border-radius:99px;font-weight:800;font-size:13px}
+  .leak{background:#3a0f12;color:var(--red)} .safe{background:#0f2a18;color:var(--grn)}
+  .legend{font-size:12.5px;color:var(--mut)} .legend b{color:var(--ink)}
+  ol.steps{margin:0;padding-left:0;list-style:none} ol.steps li{padding:6px 0 6px 26px;position:relative;color:#c9d3df}
+  ol.steps li .ic{position:absolute;left:0;top:6px} ol.steps li.run{color:var(--ink)} ol.steps li.pend{opacity:.5}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BreakIn</h1>
+  <p class="sub">Can one user of your app read another user's private data? We prove it, fix it, and prove the fix — live.</p>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <div class="k">App being tested</div>
+        <div class="repo" id="repo">clinic-booking-app &nbsp;·&nbsp; bundled demo</div>
+        <div class="k" style="margin-top:4px;font-size:12px">A sample patient-portal app with a planted data-leak bug. (Uploading your own repo is the next step.)</div>
+      </div>
+      <div class="row">
+        <input id="repolink" placeholder="GitHub repo for the fix, e.g. owner/repo (optional — enables the live Alook handoff)"
+          style="background:#0c1118;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink);min-width:340px;font-size:13px" />
+        <button id="run">▶ Run security proof</button>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div class="bar"><i id="fill"></i></div>
+      <div class="k" id="phase">Idle — press Run. Each stage below shows which sponsor does the work.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">Workflow — how the four sponsors fit together</div>
+    <div class="flow" id="flow"></div>
+    <p class="legend" style="margin:14px 2px 0">
+      <b style="color:var(--daytona)">Daytona</b> isolates each run in a throwaway sandbox ·
+      <b style="color:var(--nosana)">Nosana</b> drives the attacker with an open GPU model ·
+      <b style="color:var(--qwen)">Qwen</b> reads the leaked screen and writes the verdict ·
+      <b style="color:var(--alook)">Alook</b> hands the fix to an agent for human approval.
+    </p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="k" style="margin-bottom:8px">What's happening, in plain English</div>
+      <ol class="steps" id="steps"><li class="k">Press <b>Run security proof</b> to start.</li></ol>
+      <details style="margin-top:12px"><summary class="k" style="cursor:pointer">Technical log (proof it's a real run, for judges)</summary><pre class="log" id="log"></pre></details>
+      <div class="k" id="models" style="margin-top:8px"></div>
+    </div>
+    <div class="card verdict hidden" id="vcard">
+      <div class="k">Verdict — the plain-language result for the app owner <span id="vsrc" class="k"></span></div>
+      <div style="margin:6px 0"><span class="sev" id="vsev">CRITICAL</span> <b id="vtitle"></b></div>
+      <div id="vexp" style="color:#c9d3df"></div>
+      <div class="rec" id="vrec" style="margin-top:8px"></div>
+      <img class="shot hidden" id="shot" alt="screenshot of the leaked page" />
+    </div>
+  </div>
+
+  <div class="card result hidden" id="rcard">
+    <span class="k">Before fix</span> <span class="pill leak" id="rbefore">—</span>
+    &nbsp;→&nbsp; <span class="k">After fix</span> <span class="pill safe" id="rafter">—</span>
+    <span class="k" id="rsecs" style="margin-left:12px"></span>
+    <div id="rok" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card issue hidden" id="icard">
+    <div class="k" style="margin-bottom:6px">Alook handoff — the GitHub issue that wakes the fixer agent <span id="ifiled" class="k"></span></div>
+    <pre id="ibody"></pre>
+  </div>
+</div>
+
+<script>
+const STAGES=[
+  {id:'contain',nm:'Contain',sp:'Daytona',c:'--daytona',st:'sandbox', plain:'Making a safe, throwaway copy of the app to attack (Daytona)'},
+  {id:'attack', nm:'Attack', sp:'Nosana', c:'--nosana', st:'probe',   plain:"An AI attacker logs in and tries to open other patients' records (Nosana)"},
+  {id:'prove',  nm:'Prove',  sp:'Qwen',   c:'--qwen',   st:'vision',  plain:'Reading the leaked page and explaining the danger in plain words (Qwen)'},
+  {id:'fix',    nm:'Fix',    sp:'Alook',  c:'--alook',  st:'handoff', plain:'Writing up the fix and sending it for a human to approve (Alook)'},
+  {id:'retest', nm:'Retest', sp:'Daytona',c:'--daytona',st:'confirm', plain:'Checking the fixed version now blocks the same attack (Daytona)'},
+];
+const steps=document.getElementById('steps');
+function renderSteps(){ steps.innerHTML=STAGES.map(s=>`<li id="step-${s.id}" class="pend"><span class="ic">○</span>${s.plain}</li>`).join(''); }
+function markStep(id,status){ const li=document.getElementById('step-'+id); if(!li)return;
+  li.className = status==='running'?'run':''; li.querySelector('.ic').textContent = status==='running'?'▶':status==='fail'?'✕':'✓'; }
+const flow=document.getElementById('flow');
+STAGES.forEach((s,i)=>{
+  const n=document.createElement('div');
+  n.className='node'; n.id='node-'+s.id; n.style.setProperty('--c',`var(${s.c})`);
+  n.innerHTML=`<span class="tick"></span><div class="st">${s.st}</div><div class="nm">${s.nm}</div><div class="sp">${s.sp}</div><div class="dt"></div>`;
+  flow.appendChild(n);
+});
+const $=id=>document.getElementById(id);
+const log=$('log'); let done=0;
+function addLog(l){ log.textContent+=l+'\n'; log.scrollTop=log.scrollHeight; }
+function setStage(id,status,detail){
+  const n=$('node-'+id); if(!n)return; n.className='node '+status;
+  n.querySelector('.tick').textContent = status==='done'?'✓':status==='fail'?'✕':'';
+  if(detail)n.querySelector('.dt').textContent=detail;
+  markStep(id,status);
+  if(status==='done'||status==='fail'){ done++; $('fill').style.width=Math.round(done/STAGES.length*100)+'%'; }
+  const cur=STAGES.find(s=>s.id===id);
+  $('phase').textContent = status==='running' ? cur.plain : `${done} of ${STAGES.length} steps done`;
+}
+$('run').addEventListener('click',()=>{
+  $('run').disabled=true; done=0; $('fill').style.width='0'; log.textContent=''; renderSteps();
+  ['vcard','rcard','icard','shot'].forEach(i=>$(i).classList.add('hidden'));
+  STAGES.forEach(s=>{const n=$('node-'+s.id);n.className='node';n.querySelector('.tick').textContent='';n.querySelector('.dt').textContent='';});
+  const rl=$('repolink').value.trim();
+  const es=new EventSource('/api/run'+(rl?('?repo='+encodeURIComponent(rl)):''));
+  es.onmessage=ev=>{
+    const {event,data}=JSON.parse(ev.data);
+    if(event==='meta'){ $('models').textContent=`attacker: ${data.attacker}  ·  prover: ${data.prover}`; }
+    else if(event==='log'){ addLog(data); }
+    else if(event==='stage'){ setStage(data.id,data.status,data.detail); }
+    else if(event==='screenshot'){ $('shot').src=data.dataUrl; $('shot').classList.remove('hidden'); }
+    else if(event==='verdict'){ $('vcard').classList.remove('hidden'); $('vsev').textContent=(data.severity||'critical').toUpperCase();
+      $('vtitle').textContent=data.title||''; $('vexp').textContent=data.explanation||''; $('vrec').textContent='→ Fix: '+(data.recommendation||'');
+      $('vsrc').textContent='· '+(data.source==='qwen'?'written by Qwen':'fallback'); }
+    else if(event==='issue'){ $('icard').classList.remove('hidden'); $('ibody').textContent=data.body;
+      $('ifiled').innerHTML = data.filed?('· ✅ filed in '+data.repo+(data.url?(' — <a href="'+data.url+'" target="_blank" style="color:var(--alook)">open issue</a>'):'')+' — Alook fixer agent will pick it up'):'· preview only (enter a GitHub repo above to file it live)'; }
+    else if(event==='result'){ $('rcard').classList.remove('hidden');
+      $('rbefore').textContent=data.before; $('rbefore').className='pill '+(data.before==='LEAK'?'leak':'safe');
+      $('rafter').textContent=data.after; $('rafter').className='pill '+(data.after==='LEAK'?'leak':'safe');
+      $('rsecs').textContent=`both phases on live Daytona · ${data.seconds}s`;
+      $('rok').innerHTML = data.ok?'✅ <b>Proven:</b> the leak was real, and the fix closes it.':'⚠️ Unexpected outcome — see log.'; }
+    else if(event==='error'){ addLog('ERROR: '+data.message); $('run').disabled=false; es.close(); }
+    else if(event==='done'){ $('run').disabled=false; $('phase').textContent='Done.'; es.close(); }
+  };
+  es.onerror=()=>{ $('run').disabled=false; es.close(); };
+});
+</script>
+</body>
+</html>
